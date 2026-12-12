@@ -119,6 +119,43 @@ gh api -X PATCH repos/sigrix-io/$NEW -F delete_branch_on_merge=true --jq .delete
 
 It prints `true`. Verify reads it back for every public repository.
 
+## The release-tag ruleset
+
+Every public repository that publishes from a tag (a `release.yml` that runs on
+`v*`, to PyPI or npm) has a second ruleset, named `release tags`, on
+`refs/tags/v*`. [`release-tags.ruleset.json`](release-tags.ruleset.json) is the
+canonical copy, identical to what `herald` runs.
+
+| Rule | Setting | Why |
+|---|---|---|
+| Restrict creations | on | Pushing a `v*` tag is what publishes. Without this, anyone with write access can cut a release. |
+| Restrict updates | on | A published tag never moves to another commit. |
+| Restrict deletions | on | A published tag is never taken back. |
+| Block force pushes | on | Same reason as updates. |
+| Bypass | role `5` (admin), **`always` mode** | Only an admin creates a release tag. `always` is right here, unlike on the branch ruleset: creating the tag is exactly what the bypass is for, and no pull request is involved. |
+
+The `pypi` (or `npm`) environment's deployment rules are not the gate: a
+session cannot read them, so nothing would notice if they drifted. This
+ruleset is, and Verify reads it back.
+
+It targets tags, so it does not stack with the branch ruleset. Check the
+repository has no tag ruleset already, then create it:
+
+```sh
+gh api repos/sigrix-io/$NEW/rulesets --jq '.[] | select(.target == "tag") | "\(.id)  \(.name)"'
+```
+```sh
+gh api -X POST repos/sigrix-io/$NEW/rulesets --input docs/release-tags.ruleset.json
+```
+
+Without a clone:
+
+```sh
+gh api -H 'Accept: application/vnd.github.raw+json' repos/sigrix-io/actions/contents/docs/release-tags.ruleset.json | gh api -X POST repos/sigrix-io/$NEW/rulesets --input -
+```
+
+A repository that publishes nothing from a tag does not need it.
+
 ## Change an existing ruleset
 
 ### Look first
@@ -226,7 +263,8 @@ A healthy repository shows:
 | `approvals` / `code_owner` / `unattributed` / `last_push` | `[0]` / `[false]` / `[false]` / `[false]` |
 | `checks` | `["ci-passed"]` (for `postern`: `["validate", "conformance-status"]`) |
 | `up_to_date` | `[true]` |
-| name / target / enforcement / bypass | `default-branch` / `branch` / `active` / `["pull_request"]`. A second ruleset whose `target` is `tag` guards tags instead, as `herald`'s `release tags` does; it does not stack with this one. |
+| name / target / enforcement / bypass | `default-branch` / `branch` / `active` / `["pull_request"]` |
+| a second ruleset, on a repository that publishes from a tag | `release tags` / `tag` / `active` / `["always"]`. It guards tags, so it does not stack with the branch one. A repository with a `release.yml` and no such line has none: apply it (see "The release-tag ruleset"). |
 
 Each field is a list on purpose. One entry means one rule. Two entries means two
 rulesets are stacked on the same branch.
@@ -280,4 +318,5 @@ them from `sigrix-mcp`, which has every one of them, and adjust:
   its first version is published by hand: npm adds a trusted publisher in a
   package's own settings, so the package has to exist first. `gatehouse` does
   this.
-- **The ruleset:** everything above this section.
+- **The rulesets:** everything above this section, the release-tag one too if
+  the repository publishes from a tag.

@@ -11,6 +11,11 @@ is what Dependabot rewrites; this is what says whether it matters.
 
 ### Added
 
+- `docs/release-tags.ruleset.json` and a section of `docs/new-repository.md`
+  for it: every public repository that publishes from a `v*` tag carries
+  `herald`'s `release tags` ruleset, so only an admin can create, move or
+  delete a release tag. Decided on 2026-12-12 over relying on each `pypi`
+  environment's rules, which a session cannot read. Verify's table names it.
 - `docs/new-repository.md`: how a Sigrix public repository is set up, written
   down so the next one starts from the same place. It centres on the branch
   ruleset, because that's the one part of the setup no pull request reviews,
